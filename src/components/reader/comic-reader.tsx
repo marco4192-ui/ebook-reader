@@ -98,18 +98,18 @@ export const ComicReader = ({ book, onClose, onProgress }: { book: Book; onClose
         };
 
         // Helper to check if file is an image
-        const isImage = (name: string) => 
-          /\.(jpg|jpeg|png|gif|webp|bmp|avif)$/i.test(name) && 
-          !name.startsWith('__MACOSX') && 
+        const isImage = (name: string) =>
+          /\.(jpg|jpeg|png|gif|webp|bmp|avif)$/i.test(name) &&
+          !name.startsWith('__MACOSX') &&
           !name.startsWith('.');
 
         if (format === 'cbz') {
           // CBZ = ZIP format
           const JSZip = (await import('jszip')).default;
           const zip = await JSZip.loadAsync(bytes);
-          
+
           const fileNames = sortFiles(Object.keys(zip.files).filter(isImage));
-          
+
           let loaded = 0;
           for (const fileName of fileNames) {
             const file = zip.files[fileName];
@@ -127,9 +127,9 @@ export const ComicReader = ({ book, onClose, onProgress }: { book: Book; onClose
             // libarchive.js erwartet ein File-Objekt, keinen rohen Uint8Array
             const archive = await Archive.open(new File([bytes], `${book.title || 'comic'}.${format}`, { type: 'application/octet-stream' }));
             const extractedFiles = await archive.extractFiles();
-            
+
             const fileNames = sortFiles(Object.keys(extractedFiles).filter(isImage));
-            
+
             let loaded = 0;
             for (const fileName of fileNames) {
               const file = extractedFiles[fileName];
@@ -147,7 +147,7 @@ export const ComicReader = ({ book, onClose, onProgress }: { book: Book; onClose
             try {
               const zip = await JSZip.loadAsync(bytes);
               const fileNames = sortFiles(Object.keys(zip.files).filter(isImage));
-              
+
               for (const fileName of fileNames) {
                 const file = zip.files[fileName];
                 const blob = await file.async('blob');
@@ -162,7 +162,7 @@ export const ComicReader = ({ book, onClose, onProgress }: { book: Book; onClose
 
         setPages(imageFiles);
         setLoadingProgress(100);
-        
+
         // Restore last page
         if (book.currentLocation) {
           const lastPage = parseInt(book.currentLocation);
@@ -210,6 +210,18 @@ export const ComicReader = ({ book, onClose, onProgress }: { book: Book; onClose
     }
   };
 
+  // toggleFullscreen vor dem Keyboard-Navigation-Effect deklarieren,
+  // damit der Effect nicht auf eine spätere Deklaration zugreift.
+  const toggleFullscreen = async () => {
+    if (!document.fullscreenElement) {
+      await containerRef.current?.requestFullscreen();
+      setIsFullscreen(true);
+    } else {
+      await document.exitFullscreen();
+      setIsFullscreen(false);
+    }
+  };
+
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -238,16 +250,6 @@ export const ComicReader = ({ book, onClose, onProgress }: { book: Book; onClose
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [currentPage, pages.length, isManga, isFullscreen]);
-
-  const toggleFullscreen = async () => {
-    if (!document.fullscreenElement) {
-      await containerRef.current?.requestFullscreen();
-      setIsFullscreen(true);
-    } else {
-      await document.exitFullscreen();
-      setIsFullscreen(false);
-    }
-  };
 
   const toggleBookmark = () => {
     const existing = getBookmarks(book.id).find(b => b.location === currentPage.toString());
@@ -343,7 +345,7 @@ export const ComicReader = ({ book, onClose, onProgress }: { book: Book; onClose
       {/* Main Content */}
       <div className="flex-1 relative overflow-hidden bg-black">
         {renderPage()}
-        
+
         {/* Navigation Areas */}
         <div className="absolute left-0 top-0 bottom-0 w-1/4 z-10" onClick={(e) => { e.stopPropagation(); goPrev(); }} />
         <div className="absolute right-0 top-0 bottom-0 w-1/4 z-10" onClick={(e) => { e.stopPropagation(); goNext(); }} />
