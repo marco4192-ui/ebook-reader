@@ -17,6 +17,7 @@
     "build:static": "bash scripts/build-static.sh",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test .test-dist/tests/*.test.js",
     "cap:init": "npx cap init 'eBook Reader Pro' 'com.ebookreader.pro' --web-dir out",
     "cap:add:android": "npx cap add android",
     "cap:add:ios": "npx cap add ios",
