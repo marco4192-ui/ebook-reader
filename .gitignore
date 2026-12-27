@@ -12,6 +12,7 @@ node_modules
 
 # testing
 /coverage
+.test-dist
 
 # next.js
 /.next/
