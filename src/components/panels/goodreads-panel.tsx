@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Badge } from '@/components/ui/badge';
 import { useBookStore, type Book } from '@/lib/book-store';
 import { toast } from 'sonner';
 import { parseGoodreadsLibrary, type GoodreadsBook } from '@/lib/goodreads/goodreads-csv';
@@ -118,7 +117,7 @@ export const GoodreadsPanel = ({ open, onOpenChange }: { open: boolean; onOpenCh
                 </label>
                 {error && <p className="text-sm text-red-600 dark:text-red-400 text-center">{error}</p>}
                 <p className="text-xs text-muted-foreground text-center">
-                  Die Goodreads-API ist seit 2020 für neue Schlüssel geschlossen – deshalb dieser ehrliche Weg über den
+                  Die Goodreads-API ist seit 2020 für neue Zugänge geschlossen – deshalb dieser ehrliche Weg über den
                   offiziellen CSV-Export (Bewertungen, Regale, Lesestatus). Eine Live-Synchronisation gibt es nicht.
                 </p>
               </CardContent>
