@@ -176,11 +176,12 @@ export interface BookStore {
   exportData: () => string;
   importData: (data: string) => boolean;
   
-  // Cloud sync actions
+  // Cloud sync actions (echt: Push/Pull gegen den selbst-gehosteten Sync-Server)
   setQRSyncData: (data: QRSyncData | null) => void;
   setCloudSyncStatus: (status: Partial<CloudSyncStatus>) => void;
   toggleAutoSync: () => void;
   syncWithCloud: () => Promise<boolean>;
+  pullFromCloud: () => Promise<boolean>;
   generateQRData: (bookId: string) => string;
   importFromQRData: (data: string) => boolean;
 
