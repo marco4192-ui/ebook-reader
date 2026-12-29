@@ -259,12 +259,12 @@ export interface ReadingHourRecord {
   minutes: number;
 }
 
-// Cloud sync status
+// Cloud sync status – „Cloud“ ist hier der selbst-gehostete Sync-Server (/api/sync).
+// `connected` bedeutet: Server erreichbar (und Token akzeptiert).
 export interface CloudSyncStatus {
-  provider: 'google_drive' | 'dropbox' | 'oneDrive' | 'none';
+  provider: 'self_hosted' | 'none';
   connected: boolean;
   lastSync?: number;
-  accessToken?: string;
 }
 
 // Book recommendation
