@@ -1,4 +1,4 @@
-// Daten-Austausch: Export/Import, QR-Sync, Cloud-Sync.
+// Daten-Austausch: Export/Import, QR-Sync, Cloud-Sync (selbst-gehosteter Sync-Server /api/sync).
 import type { StateCreator } from 'zustand';
 import type {
   CloudSyncStatus,
@@ -6,6 +6,7 @@ import type {
 } from '../types';
 import type { BookStore } from '../book-store';
 import { generateId, defaultSettings, defaultStats, defaultAchievements } from '../helpers';
+import { getSyncDeviceName, getSyncToken } from '../../sync/sync-protocol';
 
 export interface SyncSlice {
   qrSyncData: QRSyncData | null;
@@ -16,11 +17,12 @@ export interface SyncSlice {
   exportData: () => string;
   importData: (data: string) => boolean;
   
-  // Cloud sync actions
+  // Cloud sync actions (echt: Push/Pull gegen den selbst-gehosteten Sync-Server)
   setQRSyncData: (data: QRSyncData | null) => void;
   setCloudSyncStatus: (status: Partial<CloudSyncStatus>) => void;
   toggleAutoSync: () => void;
   syncWithCloud: () => Promise<boolean>;
+  pullFromCloud: () => Promise<boolean>;
   generateQRData: (bookId: string) => string;
   importFromQRData: (data: string) => boolean;
 
@@ -82,19 +84,63 @@ export const createSyncSlice: StateCreator<BookStore, [], [], SyncSlice> = (set,
         set((state) => ({ autoSyncEnabled: !state.autoSyncEnabled }));
       },
       syncWithCloud: async () => {
-        // Simulate cloud sync - in production, this would connect to actual cloud storage
-        const status = get().cloudSyncStatus;
-        if (!status.connected) {
+        // Echter Push: vollständigen Snapshot als Backup auf den Sync-Server hochladen.
+        if (!get().cloudSyncStatus.connected) {
           return false;
         }
-        
-        // Update last sync time
-        set((state) => ({
-          cloudSyncStatus: { ...state.cloudSyncStatus, lastSync: Date.now() },
-        }));
-        
-        // In a real implementation, this would sync data with the cloud provider
-        return true;
+        try {
+          const res = await fetch('/api/sync', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-sync-token': getSyncToken() },
+            body: JSON.stringify({
+              action: 'push',
+              deviceName: getSyncDeviceName(),
+              snapshot: JSON.parse(get().exportData()) as unknown,
+            }),
+          });
+          if (!res.ok) return false;
+          const ack = (await res.json()) as { ok?: boolean; updatedAt?: number };
+          if (!ack?.ok) return false;
+          set((state) => ({
+            cloudSyncStatus: {
+              ...state.cloudSyncStatus,
+              provider: 'self_hosted',
+              lastSync: typeof ack.updatedAt === 'number' ? ack.updatedAt : Date.now(),
+            },
+          }));
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      pullFromCloud: async () => {
+        // Echter Pull: Server-Backup herunterladen und lokale Daten vollständig ersetzen.
+        if (!get().cloudSyncStatus.connected) {
+          return false;
+        }
+        try {
+          const res = await fetch('/api/sync', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-sync-token': getSyncToken() },
+            body: JSON.stringify({ action: 'pull' }),
+          });
+          if (!res.ok) return false;
+          const data = (await res.json()) as { ok?: boolean; snapshot?: unknown; updatedAt?: number };
+          if (!data?.ok || data.snapshot === undefined) return false;
+          const imported = get().importData(JSON.stringify(data.snapshot));
+          if (imported) {
+            set((state) => ({
+              cloudSyncStatus: {
+                ...state.cloudSyncStatus,
+                provider: 'self_hosted',
+                lastSync: typeof data.updatedAt === 'number' ? data.updatedAt : Date.now(),
+              },
+            }));
+          }
+          return imported;
+        } catch {
+          return false;
+        }
       },
       generateQRData: (bookId) => {
         const book = get().books.find(b => b.id === bookId);
