@@ -49,12 +49,32 @@ Verzeichnis `share-data/` (über `SHARE_DATA_DIR` änderbar), 256-KB-Limit pro
 Link. Nur Server-Variante – im statischen Build erscheint ein ehrlicher
 Hinweis.
 
+## Calibre-Sync (eigener Content-Server)
+
+Die Calibre-Anbindung verbindet sich mit **Ihrem eigenen Calibre Content
+Server** (in Calibre: „Freigeben → Starte Content Server“): Der Reader-Server
+ruft die Bibliothek über `/api/calibre` als Proxy ab – derselbe Ursprung, kein
+CORS-Problem im Browser. Bücher erscheinen mit Cover, Formaten und Suche und
+werden beim Import als **eigenständige Kopie** (bevorzugt EPUB, sonst PDF/txt/…)
+in die lokale Bibliothek geladen. Passwortgeschützte Server werden noch nicht
+unterstützt (ehrliche Fehlermeldung). Nur Server-Variante.
+
+## Goodreads-Import (Bibliotheks-CSV, lokal)
+
+Die Goodreads-API ist seit 2020 für neue Schlüssel geschlossen – der ehrliche
+Weg ist der offizielle Bibliotheks-Export: Goodreads → Bibliothek →
+Import/Export → „Export library“ (CSV). Die Datei wird **lokal im Browser**
+geparst (RFC 4180 inkl. BOM): Titel, Autor, Bewertung, Seitenzahl, erstes
+Regal als Kategorie und Lesestatus („gelesen“ → Fortschritt 100 %) – als
+**Metadaten ohne Buchdateien** (Goodreads liefert im Export keine Dateien).
+Funktioniert auch im statischen Build.
+
 ## Geplante Funktionen (bewusst als „Geplant“ markiert)
 
-Diese Features existieren **nicht** und tun nur so, als ob: Goodreads-Sync,
-Calibre-Sync, Pocket/Instapaper-Import, Notion/Obsidian-Direktexport
-(Markdown-Export funktioniert), Spotify-Integration, Wöchentlicher Digest
-per E-Mail, Book-Clubs/Buddy-Reading (soziale Features ohne Backend),
+Diese Features existieren **nicht** und tun nur so, als ob:
+Pocket/Instapaper-Import, Notion/Obsidian-Direktexport (Markdown-Export
+funktioniert), Spotify-Integration, Wöchentlicher Digest per E-Mail,
+Book-Clubs/Buddy-Reading (soziale Features ohne Backend),
 Lese-Challenge-Battles.
 
 ## Entwicklung
@@ -98,7 +118,7 @@ src/
   app/
     page.tsx          # Monolith: UI, Reader, Panels
     layout.tsx        # Root-Layout, PWA-Header (relative Pfade)
-    api/              # 17 Server-Routen (nur Server-Variante)
+    api/              # 18 Server-Routen (nur Server-Variante)
   components/
     ui/               # Genutzte shadcn/ui-Komponenten (13)
     future-feature-notice.tsx  # „Geplante Funktion“-Hinweis
