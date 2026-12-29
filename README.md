@@ -10,6 +10,9 @@ Ein **lokaler**, offline-fähiger E-Book-Reader als PWA mit zwei Deploy-Variante
 > **Ehrlichkeits-Prinzip:** Funktionen, die (noch) nicht existieren, werden als
 > „Geplante Funktion“ markiert (`src/components/future-feature-notice.tsx`) –
 > es werden keine Schein-Erfolge („Verbunden!“, „E-Mail gesendet!“) angezeigt.
+>
+> **Umgekehrt gilt:** Was als funktioniert angezeigt wird, funktioniert auch
+> wirklich – inklusive der Sync-Server-Funktion (siehe unten).
 
 ## Funktionen (funktionieren vollständig lokal)
 
@@ -23,13 +26,25 @@ Ein **lokaler**, offline-fähiger E-Book-Reader als PWA mit zwei Deploy-Variante
 
 \* KI-Funktionen benötigen die **Server-Version**; in der statischen Variante erscheint eine Fehlermeldung bzw. der Hinweis-Banner.
 
+## Cloud-Sync (selbst-gehosteter Sync-Server)
+
+Die „Cloud-Synchronisation“ ist kein Google-Drive-/Dropbox-/OneDrive-Connector,
+sondern ein **mitgelieferter, eigener Sync-Server** (API-Route `/api/sync`, nur
+Server-Variante): Das Gerät lädt per Knopfdruck ein **vollständiges Backup**
+hoch („Push“) und kann es auf anderen Geräten wiederherstellen („Pull“).
+Bewusst ehrlich: **kein Merge** – jede Richtung ersetzt den anderen Stand
+vollständig – plus Richtungs-Empfehlung anhand der Zeitstempel, optionaler
+**Auto-Upload** (alle 15 Minuten, solange die App offen ist) und ein optionaler
+**`SYNC_TOKEN`** als Zugangsschutz. Das Backup liegt als eine JSON-Datei im
+Verzeichnis `sync-data/` neben dem Server (über `SYNC_DATA_DIR` änderbar).
+
 ## Geplante Funktionen (bewusst als „Geplant“ markiert)
 
-Diese Features existieren **nicht** und tun nur so, als ob: Cloud-Sync
-(Google Drive/Dropbox/OneDrive), Goodreads-Sync, Calibre-Sync,
-Pocket/Instapaper-Import, Notion/Obsidian-Direktexport (Markdown-Export
-funktioniert), Spotify-Integration, Wöchentlicher Digest per E-Mail,
-Book-Clubs/Buddy-Reading (soziale Features ohne Backend), Lese-Challenge-Battles.
+Diese Features existieren **nicht** und tun nur so, als ob: Goodreads-Sync,
+Calibre-Sync, Pocket/Instapaper-Import, Notion/Obsidian-Direktexport
+(Markdown-Export funktioniert), Spotify-Integration, Wöchentlicher Digest
+per E-Mail, Book-Clubs/Buddy-Reading (soziale Features ohne Backend),
+Lese-Challenge-Battles.
 
 ## Entwicklung
 
@@ -50,6 +65,11 @@ Die KI-API-Routen nutzen `z-ai-web-dev-sdk` und benötigen die entsprechende
 Konfiguration (siehe `src/app/api/*/route.ts`). Die statische Variante
 funktioniert ohne jede Konfiguration.
 
+| Variable | Zweck | Standard |
+| --- | --- | --- |
+| `SYNC_TOKEN` | Zugangsschutz für den Sync-Server `/api/sync`; ohne Token läuft der Server ungeschützt (UI warnt entsprechend) | nicht gesetzt |
+| `SYNC_DATA_DIR` | Verzeichnis für das Sync-Backup (`snapshot.json`) | `./sync-data` neben dem Server-Prozess |
+
 ### Architektur-Notiz
 
 Der Code basiert auf einem Monolithen (`src/app/page.tsx`, ~10.000 Zeilen),
@@ -66,7 +86,7 @@ src/
   app/
     page.tsx          # Monolith: UI, Reader, Panels
     layout.tsx        # Root-Layout, PWA-Header (relative Pfade)
-    api/              # 15 Server-Routen (nur Server-Variante)
+    api/              # 16 Server-Routen (nur Server-Variante)
   components/
     ui/               # Genutzte shadcn/ui-Komponenten (13)
     future-feature-notice.tsx  # „Geplante Funktion“-Hinweis
