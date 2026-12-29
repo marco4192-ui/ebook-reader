@@ -10,5 +10,5 @@
     "declaration": false,
     "types": ["node"]
   },
-  "include": ["src/lib/book-store/**/*.ts", "src/lib/reading/**/*.ts", "src/lib/sync/**/*.ts", "src/lib/share/**/*.ts", "tests/**/*.ts"]
+  "include": ["src/lib/book-store/**/*.ts", "src/lib/reading/**/*.ts", "src/lib/sync/**/*.ts", "src/lib/share/**/*.ts", "src/lib/calibre/**/*.ts", "src/lib/goodreads/**/*.ts", "tests/**/*.ts"]
 }
