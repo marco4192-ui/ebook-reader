@@ -35,17 +35,60 @@ describe('Sync-Slice: Export/Import, QR-Sync, Cloud-Status', () => {
     assert.equal(store().importData('{"foo": 1}'), false);
   });
 
-  it('Auto-Sync schaltet um; Cloud-Sync setzt lastSync nur bei Verbindung', async () => {
-    assert.equal(store().autoSyncEnabled, false);
-    assert.equal(await store().syncWithCloud(), false);
+  it('Auto-Sync schaltet um; Push/Pull laufen echt gegen den Sync-Server', async () => {
+    const originalFetch = globalThis.fetch;
+    const requests: Array<{ url: string; action?: string }> = [];
 
-    store().toggleAutoSync();
-    assert.equal(store().autoSyncEnabled, true);
+    globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { action?: string };
+      requests.push({ url: String(url), action: body.action });
+      if (body.action === 'push') {
+        return { ok: true, json: async () => ({ ok: true, updatedAt: 1_700_000_000_000, updatedBy: 'Test-Gerät' }) } as unknown as Response;
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          ok: true,
+          snapshot: { books: [{ id: 'b1', title: 'Fernbuch' }] },
+          updatedAt: 1_700_000_000_000,
+          updatedBy: 'Test-Gerät',
+        }),
+      } as unknown as Response;
+    }) as typeof fetch;
 
-    store().setCloudSyncStatus({ provider: 'google_drive', connected: true });
-    assert.equal(store().cloudSyncStatus.provider, 'google_drive');
-    assert.equal(await store().syncWithCloud(), true);
-    assert.equal(typeof store().cloudSyncStatus.lastSync, 'number');
+    try {
+      // Ohne Verbindung tut der Sync nichts.
+      assert.equal(store().autoSyncEnabled, false);
+      assert.equal(await store().syncWithCloud(), false);
+      assert.equal(await store().pullFromCloud(), false);
+
+      store().toggleAutoSync();
+      assert.equal(store().autoSyncEnabled, true);
+
+      // Push: Snapshot geht als action=push an /api/sync, lastSync = Server-Zeit.
+      store().setCloudSyncStatus({ provider: 'self_hosted', connected: true });
+      assert.equal(await store().syncWithCloud(), true);
+      assert.equal(store().cloudSyncStatus.provider, 'self_hosted');
+      assert.equal(store().cloudSyncStatus.lastSync, 1_700_000_000_000);
+      assert.equal(requests[requests.length - 1].url, '/api/sync');
+      assert.equal(requests[requests.length - 1].action, 'push');
+
+      // Pull: Server-Snapshot ersetzt die lokale Bibliothek.
+      assert.equal(store().books.length, 0);
+      assert.equal(await store().pullFromCloud(), true);
+      assert.equal(store().books.length, 1);
+      assert.equal(store().books[0].title, 'Fernbuch');
+      assert.equal(store().cloudSyncStatus.lastSync, 1_700_000_000_000);
+      assert.equal(requests[requests.length - 1].action, 'pull');
+
+      // Fehlerhafte Server-Antwort: false, lastSync bleibt unverändert.
+      globalThis.fetch = (async () => ({ ok: false } as unknown as Response)) as typeof fetch;
+      const lastSyncBefore = store().cloudSyncStatus.lastSync;
+      assert.equal(await store().syncWithCloud(), false);
+      assert.equal(store().cloudSyncStatus.lastSync, lastSyncBefore);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it('QR-Daten erzeugen, einlesen und gegen Unbekannt absichern', () => {
