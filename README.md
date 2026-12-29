@@ -38,6 +38,17 @@ vollständig – plus Richtungs-Empfehlung anhand der Zeitstempel, optionaler
 **`SYNC_TOKEN`** als Zugangsschutz. Das Backup liegt als eine JSON-Datei im
 Verzeichnis `sync-data/` neben dem Server (über `SYNC_DATA_DIR` änderbar).
 
+## Teilen-Links (öffentliche Lese-Einblicke)
+
+„Teilen-Link erstellen“ erzeugt über die API-Route `/api/share` einen
+öffentlich abrufbaren Lese-Einblick unter `/s/[id]`: Buchinfo plus – wählbar –
+Markierungen und Notizen, mehr nicht. Jeder Link läuft nach 1 Stunde / 1 Tag /
+1 Woche ab (danach 404, beim ersten Zugriff wird er gelöscht) und lässt sich
+vorher per „Link löschen“ entfernen. Ablage als eine JSON-Datei pro Link im
+Verzeichnis `share-data/` (über `SHARE_DATA_DIR` änderbar), 256-KB-Limit pro
+Link. Nur Server-Variante – im statischen Build erscheint ein ehrlicher
+Hinweis.
+
 ## Geplante Funktionen (bewusst als „Geplant“ markiert)
 
 Diese Features existieren **nicht** und tun nur so, als ob: Goodreads-Sync,
@@ -69,6 +80,7 @@ funktioniert ohne jede Konfiguration.
 | --- | --- | --- |
 | `SYNC_TOKEN` | Zugangsschutz für den Sync-Server `/api/sync`; ohne Token läuft der Server ungeschützt (UI warnt entsprechend) | nicht gesetzt |
 | `SYNC_DATA_DIR` | Verzeichnis für das Sync-Backup (`snapshot.json`) | `./sync-data` neben dem Server-Prozess |
+| `SHARE_DATA_DIR` | Verzeichnis für Teilen-Links (`/api/share`, je Link eine JSON) | `./share-data` neben dem Server-Prozess |
 
 ### Architektur-Notiz
 
@@ -86,7 +98,7 @@ src/
   app/
     page.tsx          # Monolith: UI, Reader, Panels
     layout.tsx        # Root-Layout, PWA-Header (relative Pfade)
-    api/              # 16 Server-Routen (nur Server-Variante)
+    api/              # 17 Server-Routen (nur Server-Variante)
   components/
     ui/               # Genutzte shadcn/ui-Komponenten (13)
     future-feature-notice.tsx  # „Geplante Funktion“-Hinweis
