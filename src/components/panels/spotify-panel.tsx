@@ -1,47 +1,97 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle, Sparkles, Play, Pause, Music } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Loader2, Music, RefreshCw, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { toast } from 'sonner';
 import { FutureFeatureNotice } from '@/components/future-feature-notice';
+import { SPOTIFY_MOODS } from '@/lib/spotify/spotify-mood';
+
+interface SpotifyPlaylist {
+  name: string;
+  url: string;
+  tracks: number;
+  image: string | null;
+}
+
+interface SpotifyResponse {
+  ok?: boolean;
+  configured?: boolean;
+  mood?: string;
+  query?: string;
+  playlists?: SpotifyPlaylist[];
+  error?: string;
+}
+
+const MOOD_LABEL: Record<string, string> = {
+  happy: 'Fröhlich',
+  sad: 'Melancholisch',
+  exciting: 'Spannend',
+  calm: 'Ruhig (Lesen)',
+  tense: 'Anspannend',
+  romantic: 'Romantisch',
+  mysterious: 'Geheimnisvoll',
+};
 
 export const SpotifyPanel = ({ open, onOpenChange, mood }: { open: boolean; onOpenChange: (open: boolean) => void; mood?: string }) => {
-  const [connected, setConnected] = useState(false);
-  const [playing, setPlaying] = useState(false);
+  const initialMood = mood && (SPOTIFY_MOODS as readonly string[]).includes(mood) ? mood : 'calm';
+  const [selectedMood, setSelectedMood] = useState<string>(initialMood);
+  const [loading, setLoading] = useState(false);
+  const [notConfigured, setNotConfigured] = useState(false);
+  const [playlists, setPlaylists] = useState<SpotifyPlaylist[] | null>(null);
+  const [queryUsed, setQueryUsed] = useState<string | null>(null);
+  const isStaticBuild = process.env.NEXT_PUBLIC_STATIC_EXPORT === '1';
 
-  // Mock playlists based on mood
-  const playlists: Record<string, { name: string; tracks: number; image: string }[]> = {
-    happy: [
-      { name: 'Gute Laune Mix', tracks: 25, image: '🎵' },
-      { name: 'Sommer Hits', tracks: 40, image: '🌞' },
-    ],
-    sad: [
-      { name: 'Melancholie', tracks: 30, image: '🌧️' },
-      { name: 'Klavier & Streicher', tracks: 20, image: '🎹' },
-    ],
-    exciting: [
-      { name: 'Epic Reading', tracks: 35, image: '⚔️' },
-      { name: 'Adventure Soundtrack', tracks: 45, image: '🏔️' },
-    ],
-    calm: [
-      { name: 'Lese-Fokus', tracks: 50, image: '📚' },
-      { name: 'Ambient', tracks: 60, image: '🌌' },
-    ],
-    romantic: [
-      { name: 'Romantische Klassiker', tracks: 28, image: '💕' },
-      { name: 'Love Songs', tracks: 33, image: '💗' },
-    ],
-    mysterious: [
-      { name: 'Dark Ambient', tracks: 25, image: '🌑' },
-      { name: 'Mystery Soundtrack', tracks: 30, image: '🔮' },
-    ],
+  const searchPlaylists = async () => {
+    setLoading(true);
+    setNotConfigured(false);
+    try {
+      const res = await fetch(`/api/spotify?mood=${encodeURIComponent(selectedMood)}`);
+      const data = (await res.json()) as SpotifyResponse;
+      if (data.ok) {
+        setPlaylists(data.playlists || []);
+        setQueryUsed(data.query ?? null);
+        toast.success(`${data.playlists?.length ?? 0} Playlists gefunden.`);
+      } else if (data.configured === false) {
+        setNotConfigured(true);
+        setPlaylists(null);
+      } else {
+        toast.error(data.error ?? `Server antwortet ${res.status}`);
+      }
+    } catch {
+      toast.error('Spotify-Suche fehlgeschlagen – Server erreichbar?');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const currentMood = mood || 'calm';
-  const suggestedPlaylists = playlists[currentMood] || playlists.calm;
+  const reset = () => {
+    setPlaylists(null);
+    setQueryUsed(null);
+    setNotConfigured(false);
+  };
+
+  if (isStaticBuild) {
+    return (
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent side="bottom" className="h-[60vh]">
+          <SheetHeader>
+            <SheetTitle className="flex items-center gap-2">
+              <Music className="w-5 h-5 text-green-500" />
+              Spotify
+            </SheetTitle>
+          </SheetHeader>
+          <FutureFeatureNotice
+            title="Nur in der Server-Variante verfügbar"
+            description="Die Playlist-Suche braucht die API-Route /api/spotify – im statischen Build (GitHub Pages/Capacitor) gibt es keinen Server. Web-Share über die anderen Panels funktioniert weiterhin."
+          />
+        </SheetContent>
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -52,66 +102,119 @@ export const SpotifyPanel = ({ open, onOpenChange, mood }: { open: boolean; onOp
             Spotify
           </SheetTitle>
         </SheetHeader>
-        <FutureFeatureNotice description="Die Spotify-Integration ist eine geplante Funktion. Wiedergabe-Steuerung und Playlists sind simuliert." />
         <div className="mt-6 space-y-6">
-          {!connected ? (
-            <Card>
-              <CardContent className="p-6 text-center">
-                <Music className="w-12 h-12 mx-auto mb-4 text-green-500" />
-                <h4 className="font-medium mb-2">Mit Spotify verbinden</h4>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Passende Musik zu Ihrer Stimmung beim Lesen.
-                </p>
-                <Button onClick={() => { setConnected(true); toast.info('Simulierte Verbindung – Spotify-Integration ist geplant.'); }}>
-                  <Music className="w-4 h-4 mr-2" />
-                  Mit Spotify verbinden
+          {/* Stimmung wählen */}
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Stimmung</p>
+            <div className="flex flex-wrap gap-2">
+              {SPOTIFY_MOODS.map((m) => (
+                <Button
+                  key={m}
+                  variant={selectedMood === m ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => {
+                    setSelectedMood(m);
+                    reset();
+                  }}
+                >
+                  {MOOD_LABEL[m] ?? m}
                 </Button>
+              ))}
+            </div>
+          </div>
+
+          {/* Suche starten */}
+          <Button onClick={searchPlaylists} disabled={loading} className="w-full">
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Sucht …
+              </>
+            ) : (
+              <>
+                <Search className="w-4 h-4 mr-2" />
+                Passende Playlists suchen
+              </>
+            )}
+          </Button>
+
+          {/* Nicht konfiguriert */}
+          {notConfigured && (
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+                  <div className="text-sm text-muted-foreground">
+                    <p className="font-medium text-foreground mb-1">Spotify ist nicht konfiguriert</p>
+                    <p>
+                      Auf dem Reader-Server <code>SPOTIFY_CLIENT_ID</code> und <code>SPOTIFY_CLIENT_SECRET</code>
+                      setzen (App aus dem Spotify-Developer-Dashboard, siehe README). Ehrlich: Wir zeigen nur
+                      öffentliche Playlist-Vorschläge – Wiedergabe-Steuerung bräuchte OAuth und bleibt geplant.
+                    </p>
+                  </div>
+                </div>
               </CardContent>
             </Card>
-          ) : (
+          )}
+
+          {/* Ergebnisse */}
+          {playlists && (
             <>
-              <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                <div className="flex items-center gap-2">
-                  <CheckCircle className="w-5 h-5 text-green-500" />
-                  <span className="text-sm font-medium">Verbunden</span>
-                </div>
-                <Button variant="ghost" size="sm" onClick={() => setPlaying(!playing)}>
-                  {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                </Button>
-              </div>
-
-              <Card>
-                <CardContent className="p-4">
-                  <h4 className="font-medium mb-3 flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-amber-500" />
-                    Empfohlen für "{currentMood}" Stimmung
-                  </h4>
-                  <div className="space-y-2">
-                    {suggestedPlaylists.map((playlist, i) => (
-                      <div key={i} className="flex items-center gap-3 p-2 bg-muted rounded-lg">
-                        <span className="text-2xl">{playlist.image}</span>
-                        <div className="flex-1">
-                          <h5 className="font-medium text-sm">{playlist.name}</h5>
-                          <p className="text-xs text-muted-foreground">{playlist.tracks} Titel</p>
+              {queryUsed && (
+                <p className="text-xs text-muted-foreground">
+                  Spotify-Suche: „{queryUsed}“ – Playlists öffnen sich in Spotify (neuer Tab).
+                </p>
+              )}
+              <ScrollArea className="h-[240px]">
+                <div className="space-y-2">
+                  {playlists.map((playlist, index) => (
+                    <Card key={index}>
+                      <CardContent className="p-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          {playlist.image ? (
+                            <img src={playlist.image} alt="" className="w-10 h-10 rounded object-cover shrink-0 bg-muted" />
+                          ) : (
+                            <Music className="w-6 h-6 text-muted-foreground shrink-0" />
+                          )}
+                          <div className="min-w-0">
+                            <h4 className="font-medium text-sm truncate">{playlist.name}</h4>
+                            <p className="text-xs text-muted-foreground">
+                              {playlist.tracks > 0 ? `${playlist.tracks} Titel` : 'Anzahl unbekannt'}
+                            </p>
+                          </div>
                         </div>
-                        <Button size="sm" variant="ghost" onClick={() => toast.info('Wiedergabe simuliert – keine echte Spotify-Anbindung.')}>
-                          <Play className="w-4 h-4" />
+                        <Button size="sm" variant="outline" onClick={() => window.open(playlist.url, '_blank')}>
+                          <ExternalLink className="w-4 h-4" />
                         </Button>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <div className="grid grid-cols-3 gap-2">
-                {Object.entries(playlists).slice(0, 6).map(([moodKey, [playlist]]) => (
-                  <Button key={moodKey} variant="outline" size="sm" className="capitalize">
-                    {moodKey}
-                  </Button>
-                ))}
-              </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                  {playlists.length === 0 && (
+                    <p className="text-sm text-muted-foreground text-center py-6">
+                      Keine Playlists gefunden – andere Stimmung versuchen.
+                    </p>
+                  )}
+                </div>
+              </ScrollArea>
             </>
           )}
+
+          {/* Ehrlicher Hinweis */}
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-start gap-3">
+                <RefreshCw className="w-5 h-5 text-muted-foreground shrink-0 mt-0.5" />
+                <div className="text-sm text-muted-foreground">
+                  <p className="font-medium text-foreground mb-1">Was hier passiert</p>
+                  <p>
+                    Die Route nutzt Spotifys öffentliche Suche (Client-Credentials, kein Konto-Zugriff) und zeigt
+                    Playlists passend zur Stimmung. Klicks öffnen Spotify selbst – der Reader steuert keine Wiedergabe
+                    (dafür bräuchte es OAuth + Web Playback SDK, bleibt geplant).
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </SheetContent>
     </Sheet>
