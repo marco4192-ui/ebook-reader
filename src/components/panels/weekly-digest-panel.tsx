@@ -1,14 +1,14 @@
 'use client';
 
-import { useMemo } from 'react';
-import { BookIcon, Download, Flame, Highlighter, Clock, Mail, Share2, TrendingDown, TrendingUp } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { BookIcon, Download, Flame, Highlighter, Clock, Mail, Send, Share2, TrendingDown, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Input } from '@/components/ui/input';
 import { useBookStore, type Highlight } from '@/lib/book-store';
 import { computeWeeklyDigest, generateDigestMarkdown } from '@/lib/reading/weekly-digest';
-import { FutureFeatureNotice } from '@/components/future-feature-notice';
 import { toast } from 'sonner';
 
 const HIGHLIGHT_DOT: Record<Highlight['color'], string> = {
@@ -64,6 +64,40 @@ export const WeeklyDigestPanel = ({ open, onOpenChange }: { open: boolean; onOpe
   );
 
   const isEmpty = digest.sessions === 0 && digest.highlights === 0;
+
+  const [emailTo, setEmailTo] = useState('');
+  const [sending, setSending] = useState(false);
+  const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
+  const isStaticBuild = process.env.NEXT_PUBLIC_STATIC_EXPORT === '1';
+
+  const sendDigestEmail = async () => {
+    setSending(true);
+    setEmailConfigured(null);
+    try {
+      const res = await fetch('/api/digest-email', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          to: emailTo,
+          subject: `Wochen-Digest eBook Reader – ${new Date(digest.generatedAt).toLocaleDateString('de-DE')}`,
+          markdown: generateDigestMarkdown(digest),
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; configured?: boolean; error?: string };
+      if (data.ok) {
+        toast.success('Digest an den Mail-Webhook übergeben – Zustellung übernimmt die konfigurierte Stelle.');
+      } else if (data.configured === false) {
+        setEmailConfigured(false);
+        toast.error('E-Mail-Versand ist nicht konfiguriert (Details im Panel).');
+      } else {
+        toast.error(data.error ?? `Server antwortet ${res.status}`);
+      }
+    } catch {
+      toast.error('Versand fehlgeschlagen – Server erreichbar?');
+    } finally {
+      setSending(false);
+    }
+  };
 
   const exportMarkdown = () => {
     const markdown = generateDigestMarkdown(digest);
@@ -252,9 +286,42 @@ export const WeeklyDigestPanel = ({ open, onOpenChange }: { open: boolean; onOpe
                     Über Web-Share teilen
                   </Button>
                 </div>
-                <FutureFeatureNotice
-                  description="Der Digest selbst ist lokal echt (Berechnung, Markdown-Export, Web-Share). Für einen automatischen E-Mail-Versand wäre ein Mail-Server nötig – er bleibt als geplante Funktion vorgemerkt."
-                />
+                {/* E-Mail-Versand über konfigurierbaren Webhook – kein Fake-Senden */}
+                {!isStaticBuild && (
+                  <div className="space-y-2 border-t pt-3">
+                    <div className="flex gap-2">
+                      <Input
+                        type="email"
+                        inputMode="email"
+                        placeholder="Empfänger-Adresse für den Digest"
+                        value={emailTo}
+                        onChange={(e) => setEmailTo(e.target.value)}
+                        className="flex-1"
+                        aria-label="Empfänger-Adresse"
+                      />
+                      <Button
+                        variant="outline"
+                        onClick={sendDigestEmail}
+                        disabled={sending || isEmpty || emailTo.trim().length === 0}
+                      >
+                        <Send className="mr-2 h-4 w-4" aria-hidden="true" />
+                        {sending ? 'Sendet …' : 'Per E-Mail'}
+                      </Button>
+                    </div>
+                    {emailConfigured === false ? (
+                      <p className="text-xs text-amber-600 dark:text-amber-400">
+                        E-Mail-Versand ist nicht konfiguriert: auf dem Reader-Server <code>DIGEST_EMAIL_WEBHOOK_URL</code> setzen
+                        (n8n/Zapier/Make-Webhook oder eigener Mail-Relay, der Empfänger, Betreff und Markdown
+                        entgegennimmt). Der Reader selbst enthält bewusst keinen Mail-Server.
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        Versendet den Digest an einen auf dem Server konfigurierten Mail-Webhook
+                        (<code>DIGEST_EMAIL_WEBHOOK_URL</code>) – Zustellung übernimmt die dortige Stelle, nicht der Reader.
+                      </p>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>

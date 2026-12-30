@@ -69,11 +69,38 @@ Regal als Kategorie und Lesestatus („gelesen“ → Fortschritt 100 %) – als
 **Metadaten ohne Buchdateien** (Goodreads liefert im Export keine Dateien).
 Funktioniert auch im statischen Build.
 
+## Externe Dienste (per Umgebungsvariable aktivierbar)
+
+Vier weitere „geplante Funktionen“ sind jetzt echte, ehrliche Server-Backends –
+sie werden erst aktiv, wenn die zugehörige Umgebungsvariable auf dem Reader-
+Server gesetzt ist; ohne Konfiguration antwortet die Route ehrlich mit 503 und
+Konfigurationshinweis (kein Schein-Erfolg):
+
+- **Notion-Export** (`/api/notion-export`, `NOTION_TOKEN` + `NOTION_PAGE_ID`):
+  erzeugt pro Export eine echte Notion-Seite aus Notizen + Markierungen
+  (Überschriften, Zitat-Blöcke, Notion-Limits 2.000 Zeichen je Text und
+  100 Blöcke je Seite werden eingehalten, große Exporte werden in Teile
+  angehängt). Markdown-Export bleibt überall verfügbar; Obsidian ohne API
+  bleibt geplant (ehrlicher Hinweis im Panel).
+- **Spotify-Playlists** (`/api/spotify`, `SPOTIFY_CLIENT_ID` +
+  `SPOTIFY_CLIENT_SECRET`): öffentliche Playlist-Suche passend zur Stimmung
+  (Client-Credentials, kein Konto-Zugriff). Bewusst keine Wiedergabe-
+  Steuerung – die bräuchte OAuth + Web Playback SDK und bleibt geplant.
+- **Pocket-Import** (`/api/pocket-import`, `POCKET_CONSUMER_KEY` +
+  `POCKET_ACCESS_TOKEN`): lädt die 30 neuesten ungelesenen Pocket-Artikel
+  (Titel, URL, Auszug – die API liefert keinen Volltext) und speichert sie
+  lokal als Web-Artikel oder Buch-Eintrag. Instapaper bietet keine öffentliche
+  API und bleibt geplant.
+- **Digest-E-Mail** (`/api/digest-email`, `DIGEST_EMAIL_WEBHOOK_URL`):
+  verschickt den Wochen-Digest als Markdown an einen konfigurierbaren
+  Webhook (n8n/Zapier/Make oder eigener Mail-Relay), der die Zustellung
+  übernimmt – der Reader enthält bewusst keinen eigenen Mail-Server.
+
 ## Geplante Funktionen (bewusst als „Geplant“ markiert)
 
-Diese Features existieren **nicht** und tun nur so, als ob:
-Pocket/Instapaper-Import, Notion/Obsidian-Direktexport (Markdown-Export
-funktioniert), Spotify-Integration, Wöchentlicher Digest per E-Mail,
+Diese Features existieren **nicht** und tun nur so, als ob: Obsidian-
+Direktexport (Markdown-Export und -Import in Obsidian funktioniert),
+Spotify-Wiedergabe-Steuerung, Instapaper-Import (keine öffentliche API),
 Book-Clubs/Buddy-Reading (soziale Features ohne Backend),
 Lese-Challenge-Battles.
 
@@ -101,6 +128,11 @@ funktioniert ohne jede Konfiguration.
 | `SYNC_TOKEN` | Zugangsschutz für den Sync-Server `/api/sync`; ohne Token läuft der Server ungeschützt (UI warnt entsprechend) | nicht gesetzt |
 | `SYNC_DATA_DIR` | Verzeichnis für das Sync-Backup (`snapshot.json`) | `./sync-data` neben dem Server-Prozess |
 | `SHARE_DATA_DIR` | Verzeichnis für Teilen-Links (`/api/share`, je Link eine JSON) | `./share-data` neben dem Server-Prozess |
+| `NOTION_TOKEN` | Notion-Export über `/api/notion-export` (Integration mit Schreibzugriff) | nicht gesetzt → Route antwortet 503 |
+| `NOTION_PAGE_ID` | Eltern-Seite in Notion, unter der Exporte angelegt werden | nicht gesetzt → Route antwortet 503 |
+| `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | Spotify-Playlist-Suche über `/api/spotify` (Client-Credentials) | nicht gesetzt → Route antwortet 503 |
+| `POCKET_CONSUMER_KEY` / `POCKET_ACCESS_TOKEN` | Pocket-Artikel-Import über `/api/pocket-import` | nicht gesetzt → Route antwortet 503 |
+| `DIGEST_EMAIL_WEBHOOK_URL` | Mail-Webhook für den Wochen-Digest (`/api/digest-email`) | nicht gesetzt → Route antwortet 503 |
 
 ### Architektur-Notiz
 
@@ -118,7 +150,7 @@ src/
   app/
     page.tsx          # Monolith: UI, Reader, Panels
     layout.tsx        # Root-Layout, PWA-Header (relative Pfade)
-    api/              # 18 Server-Routen (nur Server-Variante)
+    api/              # 22 Server-Routen (nur Server-Variante)
   components/
     ui/               # Genutzte shadcn/ui-Komponenten (13)
     future-feature-notice.tsx  # „Geplante Funktion“-Hinweis
