@@ -137,7 +137,7 @@ export const WeeklyDigestPanel = ({ open, onOpenChange }: { open: boolean; onOpe
         <ScrollArea className="flex-1">
           <div className="space-y-6 px-4 pb-6">
             <p className="text-sm text-muted-foreground">
-              Aus deinen lokalen Lese-Spuren der letzten 7 Tagen berechnet – vollständig offline, ohne Server.
+              Aus deinen lokalen Lese-Spuren der letzten 7 Tage berechnet – vollständig offline, ohne Server.
             </p>
 
             {isEmpty ? (
