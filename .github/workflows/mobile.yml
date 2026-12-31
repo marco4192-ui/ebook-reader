@@ -44,7 +44,7 @@ jobs:
       # Capacitor-CLI ist keine feste Abhängigkeit mehr – für native Builds
       # wird sie on demand installiert.
       - name: Install Capacitor CLI (on demand)
-        run: npm install --no-save @capacitor/cli @capacitor/android
+        run: npm install --no-save "@capacitor/cli@^8" "@capacitor/android@^8" # Major muss zu @capacitor/core@^8 passen (ERESOLVE sonst gegen v9)
 
       - name: Initialize Capacitor
         run: |
