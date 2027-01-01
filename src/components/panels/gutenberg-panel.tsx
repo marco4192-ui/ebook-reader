@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useBookStore } from '@/lib/book-store';
+import { fetchGutenbergCatalog } from '@/lib/gutenberg';
 import { toast } from 'sonner';
 
 import { languageOptions } from '@/components/reader/translation-popup';
@@ -46,12 +47,16 @@ export const GutenbergPanel = ({ open, onOpenChange }: { open: boolean; onOpenCh
 
   const fetchBooks = async (searchTerm: string, pageNum: number, languages: string[]) => {
     try {
-      const params = new URLSearchParams({ page: pageNum.toString(), languages: languages.join(',') });
-      if (searchTerm) params.set('search', searchTerm);
-      const response = await fetch(`/api/gutenberg?${params}`);
-      const data = await response.json();
-      setBooks(data.books || []);
-      setTotalCount(data.count || 0);
+      // Server-Build: eigener Proxy (/api/gutenberg); statischer Build:
+      // direkter Browser-Fetch gegen gutendex.com (CORS erlaubt) – gleiche
+      // Abbildung über die geteilte Logik in src/lib/gutenberg.ts.
+      const data = await fetchGutenbergCatalog({
+        page: pageNum,
+        languages: languages.join(','),
+        search: searchTerm || undefined,
+      });
+      setBooks(data.books);
+      setTotalCount(data.count);
     } catch {
       toast.error('Fehler beim Laden der Bücher');
     }
@@ -68,12 +73,13 @@ export const GutenbergPanel = ({ open, onOpenChange }: { open: boolean; onOpenCh
     let cancelled = false;
     (async () => {
       try {
-        const params = new URLSearchParams({ page: '1', languages: selectedLanguages.join(',') });
-        const response = await fetch(`/api/gutenberg?${params}`);
-        const data = await response.json();
+        const data = await fetchGutenbergCatalog({
+          page: 1,
+          languages: selectedLanguages.join(','),
+        });
         if (!cancelled) {
-          setBooks(data.books || []);
-          setTotalCount(data.count || 0);
+          setBooks(data.books);
+          setTotalCount(data.count);
           setPage(1);
           setActiveSearch('');
           setLoadedKey(listKey('', 1, selectedLanguages));

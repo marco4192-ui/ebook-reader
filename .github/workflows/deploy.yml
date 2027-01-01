@@ -87,6 +87,10 @@ jobs:
 
       - name: Build static export (removes API routes, restores them afterwards)
         run: npm run build:static
+        env:
+          # GitHub Pages liegt unter /ebook-reader/ – ohne Base-Pfad laden
+          # alle /_next/-Assets auf den Domain-Root (404, keine Hydration).
+          NEXT_PUBLIC_BASE_PATH: /ebook-reader
 
       - name: Setup Pages
         uses: actions/configure-pages@v6
