@@ -1,6 +1,6 @@
 {
   "name": "ebook-reader-pro",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "E-Book-Reader (EPUB, PDF, TXT, FB2, Comics) mit TTS, Statistiken und Lesezielen. KI-Funktionen erfordern die Server-Version.",
   "author": "marco4192-ui",
   "license": "MIT",

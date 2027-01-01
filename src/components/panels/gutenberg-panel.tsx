@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { utf8ToBase64 } from '@/lib/utils';
 import {
   ChevronLeft,
@@ -39,24 +39,39 @@ export const GutenbergPanel = ({ open, onOpenChange }: { open: boolean; onOpenCh
   // Schlüssel der tatsächlich geladenen Liste; der Ladezustand wird
   // daraus abgeleitet (statt setLoading synchron im Effekt zu setzen)
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  // Zeigt an, ob gerade der gebündelte Offline-Katalog statt des Live-Katalogs
+  // genutzt wird (gutendex.com blockiert/nicht erreichbar)
+  const [offlineMode, setOfflineMode] = useState(false);
+  const offlineToastShown = useRef(false);
   const { addBook } = useBookStore();
 
   const listKey = (searchTerm: string, pageNum: number, languages: string[]) =>
     `${searchTerm}::${pageNum}::${languages.slice().sort().join(',')}`;
   const loading = open && loadedKey !== listKey(activeSearch, page, selectedLanguages);
 
+  // Übernimmt Katalogdaten und setzt den Offline-Hinweis (Toast nur einmal)
+  const applyCatalog = (data: Awaited<ReturnType<typeof fetchGutenbergCatalog>>) => {
+    setBooks(data.books);
+    setTotalCount(data.count);
+    setOfflineMode(data.source === 'offline');
+    if (data.source === 'offline' && !offlineToastShown.current) {
+      offlineToastShown.current = true;
+      toast.info('Live-Katalog nicht erreichbar – zeige den mitgelieferten Offline-Katalog.');
+    }
+  };
+
   const fetchBooks = async (searchTerm: string, pageNum: number, languages: string[]) => {
     try {
       // Server-Build: eigener Proxy (/api/gutenberg); statischer Build:
-      // direkter Browser-Fetch gegen gutendex.com (CORS erlaubt) – gleiche
-      // Abbildung über die geteilte Logik in src/lib/gutenberg.ts.
+      // direkter Browser-Fetch gegen gutendex.com (CORS erlaubt) – schlägt das
+      // fehl (z. B. Cloudflare-Block), liefert fetchGutenbergCatalog automatisch
+      // den gebündelten Offline-Katalog aus public/gutenberg-catalog.json.
       const data = await fetchGutenbergCatalog({
         page: pageNum,
         languages: languages.join(','),
         search: searchTerm || undefined,
       });
-      setBooks(data.books);
-      setTotalCount(data.count);
+      applyCatalog(data);
     } catch {
       toast.error('Fehler beim Laden der Bücher');
     }
@@ -78,8 +93,7 @@ export const GutenbergPanel = ({ open, onOpenChange }: { open: boolean; onOpenCh
           languages: selectedLanguages.join(','),
         });
         if (!cancelled) {
-          setBooks(data.books);
-          setTotalCount(data.count);
+          applyCatalog(data);
           setPage(1);
           setActiveSearch('');
           setLoadedKey(listKey('', 1, selectedLanguages));
@@ -170,9 +184,14 @@ export const GutenbergPanel = ({ open, onOpenChange }: { open: boolean; onOpenCh
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="h-[85vh]">
         <SheetHeader>
-          <SheetTitle className="flex items-center gap-2">
+          <SheetTitle className="flex items-center gap-2 flex-wrap">
             <Globe className="w-5 h-5" />
             Kostenlose Bücher ({totalCount.toLocaleString()} verfügbar)
+            {offlineMode && (
+              <Badge variant="outline" title="gutendex.com ist nicht erreichbar – stattdessen werden die vorab mitgelieferten Bücher (Offline-Katalog) durchsucht." className="text-xs font-normal cursor-help">
+                Offline-Katalog
+              </Badge>
+            )}
           </SheetTitle>
         </SheetHeader>
         
