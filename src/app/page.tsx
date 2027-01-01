@@ -55,7 +55,7 @@ export default function Page() {
         <div className="px-4 pt-3">
           <FutureFeatureNotice
             title="Statischer Build (GitHub Pages)"
-            description="Dieser Build läuft ohne Server: KI-Funktionen (Quiz, Zusammenfassung, Analyse, Chat), Cloud-Sync und Export-Dienste sind hier nicht verfügbar und werden als geplante Funktionen gekennzeichnet. Bibliothek, Reader, Offline-Speicher und der Gutenberg-Katalog (direkter Abruf) funktionieren vollständig."
+            description="Dieser Build läuft ohne Server: KI-Funktionen (Quiz, Zusammenfassung, Analyse, Chat), Cloud-Sync und Export-Dienste sind hier nicht verfügbar und werden als geplante Funktionen gekennzeichnet. Bibliothek, Reader, Offline-Speicher, Gutenberg-Katalog und Wikipedia-Lookup funktionieren vollständig."
           />
         </div>
       )}

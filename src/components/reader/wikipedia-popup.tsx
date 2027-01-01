@@ -6,6 +6,7 @@ import { X, Globe, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
+import { fetchWikipediaInfo, type WikipediaInfo } from '@/lib/wikipedia';
 
 export const WikipediaPopup = ({
   term,
@@ -17,29 +18,25 @@ export const WikipediaPopup = ({
   onClose: () => void;
 }) => {
   const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<{
-    title: string;
-    summary: string;
-    details?: string;
-    relatedTerms?: string[];
-    source: string;
-  } | null>(null);
+  const [data, setData] = useState<WikipediaInfo | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     const fetchWikipedia = async () => {
       setLoading(true);
       try {
-        const response = await fetch(`/api/wikipedia?term=${encodeURIComponent(term)}&lang=de`);
-        const result = await response.json();
-        if (result.success) {
-          setData(result.data);
-        }
+        // Echte Wikipedia-API (CORS über origin=*): läuft ohne eigenen Server
+        // im Server- wie im statischen Build direkt aus dem Browser.
+        const result = await fetchWikipediaInfo(term, 'de');
+        if (!cancelled) setData(result);
       } catch (error) {
         console.error('Wikipedia fetch error:', error);
+        if (!cancelled) setData(null);
       }
-      setLoading(false);
+      if (!cancelled) setLoading(false);
     };
     fetchWikipedia();
+    return () => { cancelled = true; };
   }, [term]);
 
   return (

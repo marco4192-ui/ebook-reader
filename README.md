@@ -4,8 +4,8 @@ Ein **lokaler**, offline-fähiger E-Book-Reader als PWA mit zwei Deploy-Variante
 
 | Variante | Enthält | Deployment |
 | --- | --- | --- |
-| **Server** (standalone) | Alle Funktionen inkl. KI-API-Routen (Zusammenfassung, Chat, Übersetzung, Analyse, Quiz, Auto-Tagging, RSS-Abruf, Wikipedia …) | Vercel / eigener Server |
-| **Statisch** (Export) | Bibliothek, alle Reader, TTS, Statistiken – **ohne** Server-Funktionen; die App zeigt dazu beim Start einen ehrlichen Hinweis-Banner | GitHub Pages / Capacitor (Android/iOS) |
+| **Server** (standalone) | Alle Funktionen inkl. KI-API-Routen (Zusammenfassung, Chat, Übersetzung, Analyse, Quiz, Auto-Tagging, RSS-Abruf …) | Vercel / eigener Server |
+| **Statisch** (Export) | Bibliothek, alle Reader, TTS, Statistiken, Gutenberg-Katalog und Wikipedia-Lookup (direkter Abruf aus dem Browser) – **ohne** Server-Funktionen; die App zeigt dazu beim Start einen ehrlichen Hinweis-Banner | GitHub Pages / Capacitor (Android/iOS) |
 
 > **Ehrlichkeits-Prinzip:** Funktionen, die (noch) nicht existieren, werden als
 > „Geplante Funktion“ markiert (`src/components/future-feature-notice.tsx`) –
