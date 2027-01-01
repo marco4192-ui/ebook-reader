@@ -43,17 +43,18 @@ jobs:
           retention-days: 7
 
   # Vercel-Deployment der Server-Variante (unterstützt API-Routen).
-  # Läuft nur, wenn die Secrets konfiguriert sind – ohne VERCEL_TOKEN würde
-  # die Action ohnehin mit „Input required and not supplied: vercel-token“
-  # fehlschlagen. Solange die Secrets fehlen, wird der Job saubere übersprungen
-  # („skipped“) statt rot zu failen. Zum Aktivieren im Repo setzen:
+  # Ohne VERCEL_TOKEN würde die Action mit „Input required and not
+  # supplied: vercel-token“ fehlschlagen. Der Deploy-Step wird deshalb
+  # übersprungen, solange das Secret fehlt (der Job bleibt grün, der Step
+  # erscheint als „skipped“). Zum Aktivieren im Repo setzen:
   #   Settings → Secrets → Actions: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID
   # (Alternativ: Repo in Vercel importieren – dann deployt Vercel bei jedem
-  #  Push automatisch und dieser Job kann inaktiv bleiben.)
+  #  Push automatisch und dieser Step kann inaktiv bleiben.)
+  # Hinweis: `secrets` ist im job-level `if` nicht erlaubt (YAML-Validierung
+  # schlägt fehl), in step-level `if` dagegen schon.
   deploy-vercel:
     runs-on: ubuntu-latest
     needs: build-server
-    if: ${{ secrets.VERCEL_TOKEN != '' }}
     continue-on-error: true
 
     steps:
@@ -62,6 +63,7 @@ jobs:
 
       - name: Deploy to Vercel
         uses: amondnet/vercel-action@v25
+        if: ${{ secrets.VERCEL_TOKEN != '' }}
         with:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
