@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { utf8ToBase64 } from '@/lib/utils';
+import { arrayBufferToBase64 } from '@/lib/utils';
 import {
   ChevronLeft,
   ChevronRight,
@@ -123,61 +123,85 @@ export const GutenbergPanel = ({ open, onOpenChange }: { open: boolean; onOpenCh
     void fetchBooks(search, 1, nextLanguages);
   };
 
+  /** fetch mit Timeout – ein hängender Download soll die UI nicht blockieren. */
+  const fetchDownloadWithTimeout = (url: string, timeoutMs: number) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    return fetch(url, { signal: controller.signal })
+      .finally(() => clearTimeout(timer));
+  };
+
+  /**
+   * Versucht, die Buchdatei zu laden und direkt über addBook in der
+   * Bibliothek zu speichern (Datei via IndexedDB, sofort lesbar).
+   * Rückgabe: true bei Erfolg, false → Aufrufer nutzt den Fallback.
+   */
+  const addBookToLibrary = async (book: any): Promise<boolean> => {
+    const candidates: { format: 'epub' | 'txt'; mime: string }[] = [];
+    if (book.formats?.epub) candidates.push({ format: 'epub', mime: 'application/epub+zip' });
+    if (book.formats?.txt) candidates.push({ format: 'txt', mime: 'text/plain' });
+
+    for (const candidate of candidates) {
+      try {
+        // Server-Build: eigener Proxy (gutenberg.org sendet keine CORS-Header,
+        // der Server hat das Problem nicht). Statischer Build: direkter Fetch
+        // gegen gutenberg.org – scheitert heute an CORS, würde aber automatisch
+        // funktionieren, sobald gutenberg.org CORS erlaubt.
+        const url = process.env.NEXT_PUBLIC_STATIC_EXPORT === '1'
+          ? (candidate.format === 'epub' ? book.formats.epub : book.formats.txt)
+          : `/api/gutenberg/download?id=${book.id}&format=${candidate.format}`;
+        const response = await fetchDownloadWithTimeout(url, 60_000);
+        if (!response.ok) continue;
+
+        // HTML-Antwort = Gutenberg-Fehlerseite, keine Buchdatei
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('text/html')) continue;
+
+        const buffer = await response.arrayBuffer();
+        if (buffer.byteLength === 0) continue;
+
+        const base64 = arrayBufferToBase64(buffer);
+        addBook({
+          title: book.title,
+          author: book.author || 'Unbekannt',
+          format: candidate.format,
+          file: `data:${candidate.mime};base64,${base64}`,
+          fileSize: buffer.byteLength,
+          cover: book.cover,
+        });
+        return true;
+      } catch {
+        // CORS-/Netzwerkfehler oder Abbruch → nächsten Kandidaten versuchen
+        continue;
+      }
+    }
+    return false;
+  };
+
   const downloadBook = async (book: any) => {
     toast.info(`Lade "${book.title}" herunter...`);
-    try {
-      // Prefer EPUB format, fallback to HTML/TXT
-      const epubUrl = book.formats?.epub;
-      const htmlUrl = book.formats?.html;
-      const txtUrl = book.formats?.txt;
-      
-      // If EPUB is available, open in new tab for download
-      if (epubUrl) {
-        window.open(epubUrl, '_blank');
-        toast.success(`"${book.title}" EPUB wird heruntergeladen. Nach dem Download öffnen Sie die Datei in der App.`);
-        return;
-      }
-      
-      // For HTML/TXT, we need to use a proxy or direct link
-      if (htmlUrl || txtUrl) {
-        const contentUrl = htmlUrl || txtUrl;
-        
-        // Try direct fetch first
-        try {
-          const response = await fetch(contentUrl, { mode: 'cors' });
-          if (response.ok) {
-            const content = await response.text();
-            // Store as a data URL
-            const base64 = utf8ToBase64(content);
-            const dataUrl = `data:text/html;base64,${base64}`;
-            addBook({ 
-              title: book.title, 
-              author: book.author || 'Unbekannt', 
-              format: 'txt', 
-              file: dataUrl, 
-              fileSize: content.length, 
-              cover: book.cover 
-            });
-            toast.success(`"${book.title}" wurde zur Bibliothek hinzugefügt!`);
-            return;
-          }
-        } catch {
-          // CORS blocked - open in new tab instead
-          window.open(contentUrl, '_blank');
-          toast.info(`Das Buch wird in einem neuen Tab geöffnet. Kopieren Sie den Text und fügen Sie ihn als TXT-Datei hinzu.`);
-          return;
-        }
-      }
-      
-      // Fallback: Open Gutenberg page
-      window.open(`https://www.gutenberg.org/ebooks/${book.id}`, '_blank');
-      toast.info('Das Buch wird auf Gutenberg geöffnet. Laden Sie es dort herunter.');
-      
-    } catch (error) {
-      console.error('Download error:', error);
-      toast.error('Download fehlgeschlagen. Öffne Gutenberg-Seite...');
-      window.open(`https://www.gutenberg.org/ebooks/${book.id}`, '_blank');
+
+    // 1) Direkt in die Bibliothek laden (Datei landet in IndexedDB, das Buch
+    //    ist sofort lesbar). Server-Build: eigener Proxy umgeht das fehlende
+    //    CORS von gutenberg.org. Statischer Build: direkter Fetch, der aktuell
+    //    an CORS scheitert – dann greift der Fallback unter 2).
+    if (await addBookToLibrary(book)) {
+      toast.success(`"${book.title}" wurde zur Bibliothek hinzugefügt!`);
+      return;
     }
+
+    // 2) Fallback: Datei im neuen Tab öffnen – der Browser lädt sie herunter;
+    //    Import danach über „Eigenes Buch“. (Statischer Build ohne Server.)
+    const directUrl = book.formats?.epub || book.formats?.html || book.formats?.txt;
+    if (directUrl) {
+      window.open(directUrl, '_blank');
+      toast.info('Direkter Download in die Bibliothek nicht möglich – die Datei wird in einem neuen Tab geöffnet. Nach dem Download über „Eigenes Buch“ importieren.');
+      return;
+    }
+
+    // 3) Letzter Fallback: Buchseite auf Gutenberg öffnen
+    window.open(`https://www.gutenberg.org/ebooks/${book.id}`, '_blank');
+    toast.info('Das Buch wird auf Gutenberg geöffnet. Laden Sie es dort herunter.');
   };
 
   return (
