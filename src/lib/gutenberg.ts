@@ -126,6 +126,65 @@ export function gutenbergFileUrl(id: number, format: GutenbergFileFormat): strin
 }
 
 // ---------------------------------------------------------------------------
+// Gebündelte Buchdateien (public/books/, erzeugt vom CI-Deploy über
+// scripts/bundle-gutenberg-books.py)
+// ---------------------------------------------------------------------------
+
+/** Format von public/books/index.json – Liste der eingebetteten Buch-IDs. */
+export interface BundledBooksIndex {
+  v: number;
+  generated: string;
+  count: number;
+  books: number[];
+}
+
+/** URL des Bundled-Index; berücksichtigt den Base-Pfad (GitHub Pages). */
+export function bundledBooksIndexUrl(): string {
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+  return `${basePath}/books/index.json`;
+}
+
+/** URL einer gebündelten Buchdatei (EPUB) – same-origin, kein CORS nötig. */
+export function bundledBookUrl(id: number): string {
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+  return `${basePath}/books/${id}.epub`;
+}
+
+let bundledIdsCache: Promise<Set<number>> | null = null;
+
+/**
+ * Lädt die Liste der gebündelten Buch-IDs (public/books/index.json).
+ *
+ * gutenberg.org sendet keine CORS-Header – direkte Downloads aus der statischen
+ * PWA sind daher nicht zuverlässig. Das CI-Deploy bündelt deshalb die
+ * beliebtesten Bücher als EPUBs ins eigene Bundle (same-origin). Schlägt der
+ * Fetch fehl (Datei fehlt, z. B. im Server-Build ohne CI-Step oder im APK),
+ * wird stillschweigend eine leere Menge zurückgegeben – der Aufrufer nutzt
+ * dann die regulären Download-Wege.
+ */
+export function loadBundledBookIds(): Promise<Set<number>> {
+  if (!bundledIdsCache) {
+    bundledIdsCache = (async () => {
+      try {
+        const response = await fetch(bundledBooksIndexUrl(), { cache: 'force-cache' });
+        if (!response.ok) return new Set<number>();
+        const index = (await response.json()) as Partial<BundledBooksIndex>;
+        const ids = Array.isArray(index?.books) ? index.books : [];
+        return new Set(ids.filter((id) => Number.isInteger(id) && id > 0));
+      } catch {
+        return new Set<number>();
+      }
+    })();
+  }
+  return bundledIdsCache;
+}
+
+/** Nur für Tests: setzt den Modul-Cache der gebündelten IDs zurück. */
+export function __resetBundledBooksCacheForTests(): void {
+  bundledIdsCache = null;
+}
+
+// ---------------------------------------------------------------------------
 // Quelle 2: gebündelter Offline-Katalog (public/gutenberg-catalog.json)
 // ---------------------------------------------------------------------------
 

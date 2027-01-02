@@ -12,7 +12,8 @@ import {
   Filter,
   Grid,
   Languages,
-  CheckCircle
+  CheckCircle,
+  HardDriveDownload
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -22,7 +23,11 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useBookStore } from '@/lib/book-store';
-import { fetchGutenbergCatalog } from '@/lib/gutenberg';
+import {
+  bundledBookUrl,
+  fetchGutenbergCatalog,
+  loadBundledBookIds,
+} from '@/lib/gutenberg';
 import { toast } from 'sonner';
 
 import { languageOptions } from '@/components/reader/translation-popup';
@@ -43,6 +48,9 @@ export const GutenbergPanel = ({ open, onOpenChange }: { open: boolean; onOpenCh
   // genutzt wird (gutendex.com blockiert/nicht erreichbar)
   const [offlineMode, setOfflineMode] = useState(false);
   const offlineToastShown = useRef(false);
+  // IDs der Bücher, deren Datei im eigenen Bundle liegt (public/books/) –
+  // nur im Deploy mit Bundling-Schritt gefüllt (GitHub Pages), sonst leer.
+  const [bundledIds, setBundledIds] = useState<Set<number>>(() => new Set());
   const { addBook } = useBookStore();
 
   const listKey = (searchTerm: string, pageNum: number, languages: string[]) =>
@@ -105,6 +113,17 @@ export const GutenbergPanel = ({ open, onOpenChange }: { open: boolean; onOpenCh
     return () => { cancelled = true; };
   }, [open]);
 
+  // Gebündelte Buch-IDs laden (public/books/index.json) – markiert Bücher,
+  // deren Download garantiert funktioniert (same-origin, auch offline).
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    loadBundledBookIds().then((ids) => {
+      if (!cancelled) setBundledIds(ids);
+    });
+    return () => { cancelled = true; };
+  }, [open]);
+
   const handleSearch = () => {
     // Suchparameter im Event-Handler übernehmen -> Ladeindikator leuchtet sofort
     setPage(1);
@@ -134,23 +153,42 @@ export const GutenbergPanel = ({ open, onOpenChange }: { open: boolean; onOpenCh
   /**
    * Versucht, die Buchdatei zu laden und direkt über addBook in der
    * Bibliothek zu speichern (Datei via IndexedDB, sofort lesbar).
+   * Download-Kette:
+   *   1. Gebündelte Buchdatei aus dem eigenen Bundle (same-origin, kein
+   *      CORS-Problem – zuverlässig, und nach dem ersten Download hält der
+   *      Service Worker die Datei offline vor).
+   *   2. Server-Build: eigener Proxy (gutenberg.org sendet keine CORS-Header,
+   *      der Server hat das Problem nicht). Statischer Build: direkter Fetch
+   *      gegen gutenberg.org – scheitert heute an CORS, würde aber automatisch
+   *      funktionieren, sobald gutenberg.org CORS erlaubt.
    * Rückgabe: true bei Erfolg, false → Aufrufer nutzt den Fallback.
    */
   const addBookToLibrary = async (book: any): Promise<boolean> => {
-    const candidates: { format: 'epub' | 'txt'; mime: string }[] = [];
-    if (book.formats?.epub) candidates.push({ format: 'epub', mime: 'application/epub+zip' });
-    if (book.formats?.txt) candidates.push({ format: 'txt', mime: 'text/plain' });
+    const isStaticBuild = process.env.NEXT_PUBLIC_STATIC_EXPORT === '1';
+    const candidates: { url: string; format: 'epub' | 'txt'; mime: string }[] = [];
+
+    // 1) Gebündelte Datei aus dem eigenen Bundle
+    if (bundledIds.has(book.id)) {
+      candidates.push({ url: bundledBookUrl(book.id), format: 'epub', mime: 'application/epub+zip' });
+    }
+
+    // 2) Proxy (Server-Build) bzw. direkter Fetch (statischer Build)
+    const directFormats: { format: 'epub' | 'txt'; mime: string; url?: string }[] = [
+      { format: 'epub', mime: 'application/epub+zip', url: book.formats?.epub },
+      { format: 'txt', mime: 'text/plain', url: book.formats?.txt },
+    ];
+    for (const direct of directFormats) {
+      if (!direct.url) continue;
+      candidates.push({
+        url: isStaticBuild ? direct.url : `/api/gutenberg/download?id=${book.id}&format=${direct.format}`,
+        format: direct.format,
+        mime: direct.mime,
+      });
+    }
 
     for (const candidate of candidates) {
       try {
-        // Server-Build: eigener Proxy (gutenberg.org sendet keine CORS-Header,
-        // der Server hat das Problem nicht). Statischer Build: direkter Fetch
-        // gegen gutenberg.org – scheitert heute an CORS, würde aber automatisch
-        // funktionieren, sobald gutenberg.org CORS erlaubt.
-        const url = process.env.NEXT_PUBLIC_STATIC_EXPORT === '1'
-          ? (candidate.format === 'epub' ? book.formats.epub : book.formats.txt)
-          : `/api/gutenberg/download?id=${book.id}&format=${candidate.format}`;
-        const response = await fetchDownloadWithTimeout(url, 60_000);
+        const response = await fetchDownloadWithTimeout(candidate.url, 60_000);
         if (!response.ok) continue;
 
         // HTML-Antwort = Gutenberg-Fehlerseite, keine Buchdatei
@@ -276,6 +314,16 @@ export const GutenbergPanel = ({ open, onOpenChange }: { open: boolean; onOpenCh
                           ) : null;
                         })}
                       </div>
+                      {/* Offline-Badge: Datei liegt im eigenen Bundle */}
+                      {bundledIds.has(book.id) && (
+                        <Badge
+                          variant="secondary"
+                          title="Buchdatei liegt dem Bundle bei – Download funktioniert zuverlässig, auch offline."
+                          className="absolute top-2 right-2 text-[10px] px-1"
+                        >
+                          <HardDriveDownload className="w-3 h-3" /> Offline
+                        </Badge>
+                      )}
                     </div>
                     <CardContent className="p-3">
                       <h4 className="font-medium text-xs line-clamp-2">{book.title}</h4>

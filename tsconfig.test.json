@@ -10,5 +10,5 @@
     "declaration": false,
     "types": ["node"]
   },
-  "include": ["src/lib/book-store/**/*.ts", "src/lib/reading/**/*.ts", "src/lib/sync/**/*.ts", "src/lib/share/**/*.ts", "src/lib/calibre/**/*.ts", "src/lib/goodreads/**/*.ts", "src/lib/notion/**/*.ts", "src/lib/spotify/**/*.ts", "src/lib/pocket/**/*.ts", "src/lib/digest/**/*.ts", "src/lib/gutenberg/**/*.ts", "src/lib/wikipedia/**/*.ts", "tests/**/*.ts"]
+  "include": ["src/lib/book-store/**/*.ts", "src/lib/reading/**/*.ts", "src/lib/sync/**/*.ts", "src/lib/share/**/*.ts", "src/lib/calibre/**/*.ts", "src/lib/goodreads/**/*.ts", "src/lib/notion/**/*.ts", "src/lib/spotify/**/*.ts", "src/lib/pocket/**/*.ts", "src/lib/digest/**/*.ts", "src/lib/gutenberg.ts", "src/lib/wikipedia.ts", "tests/**/*.ts"]
 }
