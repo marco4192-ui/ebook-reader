@@ -23,6 +23,7 @@ Ein **lokaler**, offline-fähiger E-Book-Reader als PWA mit zwei Deploy-Variante
 - **TTS** (Sprachausgabe) über die Web Speech API
 - **Datenschutz:** Daten liegen ausschließlich lokal (IndexedDB + localStorage), Export/Import als JSON, GDPR-Export
 - **PWA:** Service Worker, Manifest, Installation auf dem Homescreen
+- **Gutenberg-Katalog:** 1.300 Bücher als Offline-Katalog; im Pages-Deploy (deploy.yml) liegen zusätzlich die 60 beliebtesten Titel als EPUB dem Bundle bei (`public/books/`) – Downloads laufen same-origin, also ohne CORS-Probleme, und sind nach dem ersten Laden offline verfügbar („Offline“-Badge im Panel). Im APK- und Server-Build greift dort der bewährte Fallback (Proxy bzw. neue-Tab-Download).
 
 \* KI-Funktionen benötigen die **Server-Version**; in der statischen Variante erscheint eine Fehlermeldung bzw. der Hinweis-Banner.
 
@@ -168,6 +169,7 @@ scripts/
 
 ## Bekannte Grenzen
 
+- gutenberg.org sendet keine CORS-Header: Die statische PWA kann Buchdateien nicht direkt laden. Im Pages-Deploy liegen deshalb die 60 beliebtesten Bücher dem Bundle bei; alle anderen Titel werden über einen neuen Tab heruntergeladen und über „Eigenes Buch“ importiert. Die Server-Version nutzt `/api/gutenberg/download` als Proxy und kennt das Problem nicht.
 - CBR/CB7/CBT/ACV-Comics: Das Entpacken erfolgt über `libarchive.js` im Browser; Fehlschläge werden als Fehlermeldung angezeigt (kein Still-Return).
 - MOBI/AZW3 werden als einfacher Text angezeigt, DJVU wird noch nicht unterstützt (eigene Hinweisansicht im Reader).
 - Die sozialen Features sind ohne Backend nicht funktional und deshalb entfernt bzw. als „geplant“ markiert.

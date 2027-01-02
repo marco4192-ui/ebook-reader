@@ -54,3 +54,7 @@ prompt
 # Lokale Datenbestände (Sandbox-/Entwicklungsumgebung)
 /db/
 /download/
+
+# Gebündelte Gutenberg-Buchdateien: werden vom CI-Deploy (deploy.yml)
+# on demand nach public/books/ geladen, gehören nicht ins Repo.
+/public/books/

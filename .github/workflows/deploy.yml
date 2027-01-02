@@ -97,12 +97,24 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # gutenberg.org sendet keine CORS-Header – die statische PWA kann
+      # Buchdateien deshalb nicht direkt laden. Das Deploy bündelt die
+      # beliebtesten Bücher des Offline-Katalogs als EPUBs ins Bundle
+      # (public/books/, same-origin). Best effort: gutenberg.org-Ausfälle
+      # überspringen Bücher, der Deploy bricht nie ab. Der APK-Build
+      # (mobile.yml) läuft ohne diesen Schritt und bleibt klein.
+      - name: Bundle top Gutenberg books for offline downloads
+        run: python3 scripts/bundle-gutenberg-books.py
+
       - name: Build static export (removes API routes, restores them afterwards)
         run: npm run build:static
         env:
           # GitHub Pages liegt unter /ebook-reader/ – ohne Base-Pfad laden
           # alle /_next/-Assets auf den Domain-Root (404, keine Hydration).
           NEXT_PUBLIC_BASE_PATH: /ebook-reader
+          # Schaltet den Hinweis auf die gebündelten Bücher ein (Banner +
+          # „Offline“-Badges im Gutenberg-Panel).
+          NEXT_PUBLIC_BUNDLED_BOOKS: '1'
 
       - name: Setup Pages
         uses: actions/configure-pages@v6

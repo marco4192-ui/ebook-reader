@@ -28,6 +28,8 @@ export default function Page() {
   const [filesReady, setFilesReady] = useState(false);
   // Ehrlicher Hinweis im statischen Build (GitHub Pages): API-Routen fehlen dort
   const isStaticBuild = process.env.NEXT_PUBLIC_STATIC_EXPORT === '1';
+  // Nur im Pages-Deploy gesetzt (CI lädt dort die Top-Bücher ins Bundle)
+  const bundledBooksActive = process.env.NEXT_PUBLIC_BUNDLED_BOOKS === '1';
 
   useEffect(() => {
     let cancelled = false;
@@ -55,7 +57,7 @@ export default function Page() {
         <div className="px-4 pt-3">
           <FutureFeatureNotice
             title="Statischer Build (GitHub Pages)"
-            description="Dieser Build läuft ohne Server: KI-Funktionen (Quiz, Zusammenfassung, Analyse, Chat), Cloud-Sync und Export-Dienste sind hier nicht verfügbar und werden als geplante Funktionen gekennzeichnet. Bibliothek, Reader, Offline-Speicher, Gutenberg-Katalog und Wikipedia-Lookup funktionieren vollständig."
+            description={`Dieser Build läuft ohne Server: KI-Funktionen (Quiz, Zusammenfassung, Analyse, Chat), Cloud-Sync und Export-Dienste sind hier nicht verfügbar und werden als geplante Funktionen gekennzeichnet. Bibliothek, Reader, Offline-Speicher, Gutenberg-Katalog und Wikipedia-Lookup funktionieren vollständig${bundledBooksActive ? ' – die beliebtesten Gutenberg-Bücher liegen dem Bundle bei und lassen sich direkt in die Bibliothek laden' : ''}.`}
           />
         </div>
       )}
