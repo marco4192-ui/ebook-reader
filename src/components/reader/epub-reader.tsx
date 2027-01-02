@@ -123,7 +123,23 @@ export const EPUBReader = ({ book, onClose, onProgress }: { book: Book; onClose:
           return;
         }
 
-        const epubBook = ePub(file);
+        // Data-URL → ArrayBuffer: epub.js ruft string-Eingaben intern per XHR
+        // ab, und XHR unterstützt keine data:-URLs – der Ladevorgang stünde
+        // sonst still („Zeitüberschreitung beim Laden“). Die anderen Reader
+        // (PDF, Comic, FB2) dekodieren aus demselben Grund selbst; epub.js
+        // nimmt ArrayBuffer direkt an.
+        let epubInput: string | ArrayBuffer = file;
+        if (file.startsWith('data:')) {
+          const base64 = file.split(',')[1] || '';
+          const binary = atob(base64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+          }
+          epubInput = bytes.buffer;
+        }
+
+        const epubBook = ePub(epubInput);
         bookRef.current = epubBook;
         
         const fontFamily = settings.dyslexiaFont ? 'OpenDyslexic, sans-serif' : settings.fontFamily;
