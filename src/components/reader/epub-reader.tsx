@@ -157,6 +157,30 @@ export const EPUBReader = ({ book, onClose, onProgress }: { book: Book; onClose:
         });
         
         await (book.currentLocation ? rendition.display(book.currentLocation) : rendition.display());
+
+        // epub.noimages-Varianten (z. B. die gebündelten Gutenberg-Bücher)
+        // beginnen mit einem reinen Cover-Chapter ohne Text und ohne Bild –
+        // epub.js zeigt dann eine weiße Seite, die wie ein kaputtes Buch wirkt.
+        // Beim ersten Öffnen (ohne gespeicherten Lesestand) werden bis zu zwei
+        // leere Seiten übersprungen; Seiten mit Text oder Bildern stoppen den
+        // Sprung. Bestehende Lesestände werden nie verändert.
+        if (!book.currentLocation) {
+          const isBlankSection = () => {
+            try {
+              const doc = rendition.getContents?.()?.[0]?.document;
+              if (!doc?.body) return false;
+              const text = (doc.body.innerText || '').trim();
+              const visuals = doc.querySelectorAll('img, image, svg, video, canvas').length;
+              return text.length === 0 && visuals === 0;
+            } catch {
+              return false;
+            }
+          };
+          if (isBlankSection()) {
+            await rendition.next();
+            if (isBlankSection()) await rendition.next();
+          }
+        }
         
         rendition.on('locationChanged', (location: any) => {
           const cfi = location.start.cfi;
