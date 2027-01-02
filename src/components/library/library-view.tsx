@@ -225,9 +225,12 @@ export const LibraryView = ({ onOpenBook }: { onOpenBook: (book: Book) => void }
         </div>
       </header>
 
-      <main className="p-4">
+      {/* pb-20: Freiraum für das fixe Bottom-Menü (h-14) – ohne ihn liegen
+          Inhalte (z. B. die Buttons im Leerzustand) unter der Navigation
+          und Klicks landen auf dem Nav statt auf dem Button. */}
+      <main className="p-4 pb-20">
         {filteredBooks.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
+          <div className="flex flex-col items-center justify-center py-12 text-center">
             <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center mb-6">
               <BookOpen className="w-12 h-12 text-muted-foreground" />
             </div>

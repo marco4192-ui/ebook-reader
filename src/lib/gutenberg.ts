@@ -103,6 +103,29 @@ export function buildGutendexUrl(
 }
 
 // ---------------------------------------------------------------------------
+// Download-URLs (Buchdateien von gutenberg.org)
+// ---------------------------------------------------------------------------
+
+/** Unterstützte Download-Formate der Buchdateien. */
+export type GutenbergFileFormat = 'epub' | 'txt';
+
+/**
+ * Baut die direkte Download-URL einer Buchdatei auf gutenberg.org – mit
+ * strenger Validierung (nur positive Integer-IDs, nur bekannte Formate),
+ * damit die Route/der Client keine beliebigen URLs anfordern kann.
+ * Rückgabe: null bei ungültigen Eingaben.
+ *
+ * epub: offizielle Weiterleitung (302) auf /cache/epub/<id>/pg<id>.epub
+ * txt:  kanonischer Text-Pfad /cache/epub/<id>/pg<id>.txt
+ */
+export function gutenbergFileUrl(id: number, format: GutenbergFileFormat): string | null {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  if (format === 'epub') return `https://www.gutenberg.org/ebooks/${id}.epub.noimages`;
+  if (format === 'txt') return `https://www.gutenberg.org/cache/epub/${id}/pg${id}.txt`;
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Quelle 2: gebündelter Offline-Katalog (public/gutenberg-catalog.json)
 // ---------------------------------------------------------------------------
 
