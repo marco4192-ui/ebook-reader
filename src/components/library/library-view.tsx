@@ -230,8 +230,8 @@ export const LibraryView = ({ onOpenBook }: { onOpenBook: (book: Book) => void }
           und Klicks landen auf dem Nav statt auf dem Button. */}
       <main className="p-4 pb-20">
         {filteredBooks.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center mb-6">
+          <div className="flex flex-col items-center justify-center py-6 text-center">
+            <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center mb-4">
               <BookOpen className="w-12 h-12 text-muted-foreground" />
             </div>
             <h2 className="text-2xl font-semibold mb-2">Keine Bücher</h2>
